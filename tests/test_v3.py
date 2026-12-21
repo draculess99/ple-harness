@@ -212,8 +212,9 @@ class V3Session(FakeSession):
     async def exec(self, command, timeout_sec=120):
         if command.startswith("date +%s"):
             return {"exit_code": 0, "output": "1000\n", "truncated": False, "timed_out": False}
-        if command.startswith("find ") and "-newermt" in command:
-            return {"exit_code": 0, "output": "\n".join(self.created), "truncated": False, "timed_out": False}
+        if "-newermt" in command and "echo \"RC $rc\"" in command:
+            out = ("RC 1" + chr(10)) if getattr(self, "find_fails", False) else ("RC 0" + chr(10) + chr(10).join(self.created))
+            return {"exit_code": 0, "output": out, "truncated": False, "timed_out": False}
         return await super().exec(command, timeout_sec)
 
     async def write_file(self, path, data, append=False, **kw):
@@ -334,6 +335,18 @@ def t_no_candidate_path_uses_new_files_signal():
     assert "harness note" not in final, final
 
 
+def t_failed_probe_is_unknown_not_empty():
+    env = {**V3_ON}
+    mod = load(os.path.join(V2, "harness.py"), env)
+    s = V3Session(instruction="Please complete the analysis.")
+    s.find_fails = True
+    final, sess, reqs, _ = run(mod, lambda n, b: ("text", "done"), env=env, session=s)
+    # a failing find means "unknown": no 'no new file' nudge and no false claim in the summary
+    assert not any("no new or changed file exists" in r["messages"][-1]["content"] for r in reqs), "false nudge on a failed probe"
+    assert "no new or changed file was found" not in final, final
+    assert any("new files since start=unknown" in x for x in sess.logs), sess.logs
+
+
 def t_bare_file_names_are_candidates():
     got = deliverables.extract_candidates("Write your answer to solution.py and save the report as /out/report.pdf. Read data.csv for inputs.", "/work")
     assert "/out/report.pdf" in got and any(p.endswith("solution.py") for p in got), got
@@ -361,7 +374,7 @@ def t_v3_adds_lines_only_to_previous_entry():
 for f in (t_token_limit_param_is_selectable_and_default_is_unchanged, t_flags_off_identical_to_previous_entry,
           t_call_limit_cuts_the_call_and_closes_the_connection, t_stalled_stream_is_detected,
           t_repeated_failures_end_the_run_with_partial_text, t_deadline_is_enforced_during_an_active_request,
-          t_no_candidate_path_uses_new_files_signal, t_bare_file_names_are_candidates,
+          t_no_candidate_path_uses_new_files_signal, t_failed_probe_is_unknown_not_empty, t_bare_file_names_are_candidates,
           t_v3_adds_lines_only_to_previous_entry):
     test(f)
 

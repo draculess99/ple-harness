@@ -173,19 +173,28 @@ class Watch:
     await session.log(f"V2 deliverables: {len(self.candidates)} candidate path(s) found in the instruction")
 
   async def new_files(self, session: Any) -> list[str] | None:
-    """Non-empty files created or changed under the working directory since the run started; None if unknown."""
+    """Non-empty files created or changed under the working directory since the run started.
+
+    Returns None when this cannot be told (no start time, the command failed, an unsupported `find`): a failed probe
+    must never read as "no files". Tries `-newermt` first, then `-mmin` (busybox-compatible).
+    """
     if self.start_epoch is None:
       return None
+    d, e = shlex.quote(self.workdir), int(self.start_epoch)
+    flt = "-size +0 -not -path '*/.*' -not -path '*/__pycache__/*' -not -name '*.pyc'"
     cmd = (
-        f"find {shlex.quote(self.workdir)} -xdev -type f -newermt @{self.start_epoch} -size +0 "
-        "-not -path '*/.*' -not -path '*/__pycache__/*' -not -name '*.pyc' 2>/dev/null | head -50"
+        f"now=$(date +%s); out=$(find {d} -xdev -type f -newermt @{e} {flt} 2>/dev/null); rc=$?; "
+        f"if [ $rc -ne 0 ]; then m=$(( (now - {e}) / 60 + 1 )); out=$(find {d} -xdev -type f -mmin -$m {flt} 2>/dev/null); rc=$?; fi; "
+        'echo "RC $rc"; echo "$out" | head -50'
     )
     try:
       res = await session.exec(cmd, 30)
     except Exception:  # noqa: BLE001
       return None
-    out = res.get("output", "") if isinstance(res, dict) else ""
-    return [l.strip() for l in out.splitlines() if l.strip().startswith("/")]
+    lines = (res.get("output", "") if isinstance(res, dict) else "").splitlines()
+    if not lines or lines[0].strip() != "RC 0":
+      return None
+    return [l.strip() for l in lines[1:] if l.strip().startswith("/")]
 
   async def missing(self, session: Any) -> list[str]:
     """Candidate paths that still hold nothing new."""
