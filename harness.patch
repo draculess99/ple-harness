@@ -1,0 +1,103 @@
+--- ple-harness/harness.py
++++ ple-harness-enhanced/harness.py
+@@ -34,11 +34,14 @@
+ import posixpath
+ import re
+ import sys
++import time
+ import types
+ from typing import Any
+ 
++import loopguard
+ import openai
+ import taskbridge
++import telemetry
+ 
+ MODEL = os.environ.get("MODEL_NAME", "")
+ # The model's highest reasoning level: max for Claude, GLM, GPT-6 and
+@@ -819,6 +822,9 @@
+     # whether calls go to the Responses API rather than Chat Completions
+     self.responses = MODEL.lower().startswith(RESPONSES_MODELS)
+     self.finish_margin = FINISH_MARGIN_SEC
++    # Phase 1H-C: repetition recovery and telemetry; both are off unless LOOP_GUARD / TELEMETRY are set
++    self.guard = loopguard.LoopGuard()
++    self.tel = telemetry.Telemetry()
+ 
+   async def run(self) -> str:
+     """Runs the agent tool-calling loop until the task is complete.
+@@ -896,11 +902,24 @@
+         })
+         continue
+       nudges, head = 0, ""
++      wrap_up = ""
+       for call, args in zip(reply.calls.values(), arguments):
+-        result = (
+-            await self.run_tool(call["name"], args)
+-            if isinstance(args, dict)
+-            else args
++        decision = self.guard.before(call["name"], args)
++        tool_started = time.monotonic()
++        if decision.action == "wrap_up":
++          wrap_up = wrap_up or decision.message
++          result = "[loop-guard] Not run."
++        elif decision.action == "block":
++          result = decision.message
++        else:
++          result = (
++              await self.run_tool(call["name"], args)
++              if isinstance(args, dict)
++              else args
++          )
++          result += self.guard.after(call["name"], args, result)
++        await self.tel.tool(
++            self, call["name"], decision.action, time.monotonic() - tool_started, result
+         )
+         if reply.finish == "length" and isinstance(args, str):
+           result += (
+@@ -913,6 +932,11 @@
+       left = self.session.time_left()
+       if left is not None:
+         self.messages[-1]["content"] += f"\n[{int(left // 60)} minutes left]"
++      if wrap_up:
++        await self.session.log(f"loop guard: ending the run ({wrap_up})")
++        return await self.finish(
++            "The same tool call kept being repeated without any change, so the run is being wrapped up."
++        )
+       if self.prompt_tokens > self.compact_at():
+         await self.compact()
+ 
+@@ -1082,10 +1106,12 @@
+     waits = iter(RETRY_WAITS)
+     while True:
+       try:
++        started = time.monotonic()
+         reply = await self.stream(self.messages, tool_choice, reserve, head)
+         if reply.finish is None:
+           raise StreamCut("the stream ended without a finish reason")
+         await self.record(reply)
++        await self.tel.model(self, reply, time.monotonic() - started, started)
+         return reply
+       except openai.APIStatusError as exc:
+         if exc.status_code == 400 and await self.remedy(str(exc)):
+@@ -1357,6 +1383,8 @@
+         if not chunk.choices:
+           continue
+         delta = chunk.choices[0].delta
++        if getattr(reply, "first_at", None) is None and (delta.content or delta.tool_calls):
++          reply.first_at = time.monotonic()
+         reply.finish = chunk.choices[0].finish_reason or reply.finish
+         reply.text += delta.content or ""
+         reply.reasoning += (
+@@ -1793,7 +1821,11 @@
+       f" {len(session.mcp_servers)} MCP server(s)",
+       file=sys.stderr,
+   )
+-  return await Agent(session).run()
++  agent = Agent(session)
++  try:
++    return await agent.run()
++  finally:
++    await agent.tel.summary(agent)
+ 
+ 
+ if __name__ == "__main__":

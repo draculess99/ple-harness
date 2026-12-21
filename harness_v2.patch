@@ -1,0 +1,53 @@
+40a41
+> import deliverables
+65c66,72
+< TOOL_RESULT_CHARS = 30_000
+---
+> # Phase 1H-J (all unset = unchanged behaviour): the largest tool result kept in the history; COMPACT_MODE=notes skips
+> # the in-place cutting of old tool results (which rewrites the history and so invalidates a local server's prompt cache
+> # from the first changed message on) and goes straight to replacing old turns with notes; MODEL_TIMEOUT_SEC is the
+> # client's per-call timeout (the baseline's 900 s abandoned calls a CPU server was still working on).
+> TOOL_RESULT_CHARS = int(os.environ.get("TOOL_RESULT_CHARS", "30000"))
+> COMPACT_NOTES = os.environ.get("COMPACT_MODE", "").strip().lower() == "notes"
+> MODEL_TIMEOUT_SEC = int(os.environ.get("MODEL_TIMEOUT_SEC", "900"))
+132c139
+<     timeout=900,
+---
+>     timeout=MODEL_TIMEOUT_SEC,
+827a835,837
+>     # Phase 1H-J: deliverable awareness (off unless DELIVERABLE_AWARE is set) and why the run ended
+>     self.dw = deliverables.Watch()
+>     self.end_reason = "unknown"
+854a865
+>     await self.dw.start(self.session, left)
+859a871
+>         self.end_reason = "time"
+863a876
+>         self.end_reason = "time_model_not_answering"
+868a882
+>         self.end_reason = "time_cutoff"
+893a908,913
+>           # Phase 1H-J: do not accept an end while a required location is still empty (off unless DELIVERABLE_AWARE)
+>           again = await self.dw.before_end(self.session)
+>           if again:
+>             self.messages.append({"role": "user", "content": again})
+>             continue
+>           self.end_reason = "text_reply"
+934a955,957
+>         phase = await self.dw.after_tools(self.session, left)
+>         if phase:
+>           self.messages[-1]["content"] += "\n" + phase
+935a959
+>         self.end_reason = "guard"
+1713c1737,1740
+<     for n, m in results if force else results[:-KEEP_RECENT_RESULTS]:
+---
+>     # COMPACT_MODE=notes: never rewrite old results in place (a local server then re-reads the whole prompt)
+>     for n, m in () if COMPACT_NOTES else (
+>         results if force else results[:-KEEP_RECENT_RESULTS]
+>     ):
+1826c1853,1854
+<     return await agent.run()
+---
+>     final = await agent.run()
+>     return await agent.dw.finalize(session, final, agent.end_reason)
