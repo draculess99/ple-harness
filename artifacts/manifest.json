@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-22T21:36:09Z",
+  "harness": {
+    "name": "ple-v3",
+    "model_api": "google-cloud/gemma-4-26b",
+    "tree": "24143b8d4e61c97fafb35d4f55ff5b1e06d24c3856d18ff9ffb75cd3866a8610",
+    "files": {
+      ".gitattributes": "100755 6313b56c57848efce05faa7aa7e901ccfc2886ea",
+      ".gitignore": "100755 fda3ba9bfb473fac576abce66431240652b74131",
+      "LICENSE": "100755 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "NOTICE": "100755 be1d9e61cc42724fae79eae83e97c058f41cd7fc",
+      "README.md": "100755 472f1c6e70bc7d052d7137c3dccf9b1e294b8b98",
+      "deliverables.py": "100755 8da33bde2a851240b3849e6493786c2c57ad8abf",
+      "harness.patch": "100755 51ac8713fba14ecde2df50ce6389368982ec9137",
+      "harness.py": "100755 e561e67da16fd34c52e909129e4ed27d71e9be9f",
+      "harness_v2.patch": "100755 5f6bfb4707616290cd87a4482c38ceb68949189a",
+      "loopguard.py": "100755 f51c667d4b6ba8b3207de276223c3de9dbca44a3",
+      "make_enhanced.py": "100755 4214fde3ae21908e70f242b2100a5c7a0976622b",
+      "requirements.txt": "100755 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
+      "serve.py": "100755 71711b587ae0a1ae1a5cbb3e2d81fd0425b086d6",
+      "submission.yaml": "100755 f68e834c0de3f37808a315b7844e95a568e29b21",
+      "taskbridge.py": "100755 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
+      "telemetry.py": "100755 5b89cea18078e8e5e60cfb9794263a96b8f0923c",
+      "tests/test_enhanced.py": "100755 ea01c099017a8a6ccb6cb682febcd10085914945",
+      "tests/test_v2.py": "100755 27b5e572114821a632496bd12f6026ca04af1e81",
+      "tests/test_v3.py": "100755 15ec9eaa0757e61f4f8c4bc483b7ef9e87db3615"
+    },
+    "commit": "7640f0d1d209c64f5bccd0531cb62fafd849bf4d",
+    "dirty": false
+  },
+  "tasks": {
+    "data-hall-mep-routing": {
+      "run": "p1-pilot-20261222T173955Z-data-hall-mep-routing-r1",
+      "trial": "data-hall-mep-routing__iqTHXSs",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "24143b8d4e61c97fafb35d4f55ff5b1e06d24c3856d18ff9ffb75cd3866a8610",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed000_d000__mep_routing/output/solution.py": "b9ee5f9f5e1c26ba95068829da125831c340afda"
+      },
+      "final_message": "24b037db2adf40b192ec5186c2a1b148bdc387b2",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
