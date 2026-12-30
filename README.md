@@ -1,8 +1,9 @@
 # ple-v3
 
 An entry for the Kaggle competition **Agent Harness on Physical-Engineering's Last Exam (PLE)**. It is the official
-`custom-openai` reference harness (PLE kit commit `5cf736f8`) with generic, individually switchable additions, driving
-**Gemma 4 26B A4B** (`model_api: google-cloud/gemma-4-26b`).
+`custom-openai` reference harness (PLE kit commit `5cf736f8`) with generic, individually switchable additions. The declared
+model is **Gemini 4 Neon** (`model_api: google-cloud/gemini-4-neon`). All of our own runs used **Gemma 4 26B A4B** on a
+local CPU; **we have not run Neon** (see "Declared model and provenance").
 
 > **Status, stated plainly.** Only one of the 29 dev tasks has been attempted with this harness (`data-hall-mep-routing`,
 > official run `eval/run.py`, score **0.0**; the agent did write and the evaluator did collect a deliverable). The other
@@ -38,10 +39,12 @@ graders, reference files or its own `artifacts/`.
 | `DELIVERABLE_AWARE` and `DELIVERABLE_*` | Reads the paths the instruction asks for, asks for a first version early, starts an assembly phase when time is short, refuses a final answer while a required location is empty, and says so in the summary if one is. It never writes a deliverable itself |
 | `TOKEN_LIMIT_PARAM=max_tokens`, `CALL_MAX_SEC`, `STALL_SEC`, `CALL_MAX_RETRIES`, `MAX_CALL_FAILURES` | Each streamed call is bounded by tokens and by wall-clock time; the stream is closed when a limit is hit; cut calls are retried a bounded number of times |
 
-**Profile warning.** The values in `submission.yaml` are sized for a 65,536-token local server on CPU. In particular,
-`TOKEN_LIMIT_PARAM=max_tokens` is right for Ollama (which ignores `max_completion_tokens`) but must not be used against
-a hosted endpoint that rejects `max_tokens`. Review `COMPACT_AT_TOKENS`, `TOOL_RESULT_CHARS`, `CALL_MAX_SEC` and
-`MODEL_TIMEOUT_SEC` before running against a hosted model.
+**Profile.** `submission.yaml` holds the hosted profile: reasoning `xhigh`, `max_completion_tokens` 32,000 (the code default
+key), tool results clipped at 30,000 characters and compaction at 150,000 tokens (code defaults), a 5 h 30 min internal
+budget, and per-call limits below the egress proxy's 30-minute idle cutoff. The local-CPU profile used for our runs
+(`reasoning_effort` none, `max_tokens` 8,192, clip 6,000, compaction 28,000, budget 4 h) is in this repository's history
+(commit `af08d1f9`). With the local values, a hosted Gemini model would receive `reasoning_effort: none`, which is not one of
+its levels. A synthetic offline check of the request shape (no model, no task data) passed for the hosted profile.
 
 ## Provenance of `artifacts/`
 
@@ -50,6 +53,17 @@ a hosted endpoint that rejects `max_tokens`. Review `COMPACT_AT_TOKENS`, `TOOL_R
 served by Vertex AI: it was the official Gemma 4 26B A4B QAT GGUF (SHA-256 identical to the Kaggle model's GGUF) served
 by a local Ollama behind the kit's model gate, through a derived Ollama model with a second output cap of 8,192 tokens.
 The declared `model_api` is unchanged. The artifact folder holds the one collected deliverable, the final message and `manifest.json` (and `trajectory.json` where present).
+
+## Declared model and provenance
+
+- **Declared:** `google-cloud/gemini-4-neon`, chosen from the organizers' public leaderboard (model choice moves PLE scores far more
+  than harness choice; Gemma 4 26B stays at or below 0.046 there with every reference harness). **We have not evaluated this
+  harness on Neon or on any hosted model**; no Neon score is claimed anywhere.
+- **Artifacts:** `artifacts/` and `artifacts/manifest.json` are kept exactly as `eval/run.py` exported them. The manifest
+  records `model_api: google-cloud/gemma-4-26b` and harness commit `7640f0d1`; `harness.py` is byte-identical to that run.
+  After the export, only `submission.yaml` (declared model and hosted limits) and `README.md` changed, so `kit artifacts`
+  warns that the harness changed after the artifacts were made. This is disclosed here and in the Writeup.
+- **Model switch:** allowed by the organizers when documented (Kaggle staff, threads 761330 and 765747; FAQ 771070).
 
 ## Setup and reproduction
 

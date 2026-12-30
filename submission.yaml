@@ -2,31 +2,28 @@
 #
 # ple-v3 (Phase 1H-L, built on ple-v2): ple-enhanced (baseline + repetition guard + telemetry) plus the generic additions below, every
 # one switched by an env flag. With ALL flags unset it sends exactly the requests ple-enhanced sends (tests/test_v2.py).
-# See README.md and NOTICE. UNOFFICIAL profile note: the values below are sized for a 65,536-token local server on CPU
-# (route A). Before a final submission against a hosted model, review COMPACT_AT_TOKENS / TOOL_RESULT_CHARS /
-# MODEL_TIMEOUT_SEC and regenerate artifacts from the exact committed profile.
+# See README.md and NOTICE. Hosted profile (Phase 2T): the values below are for the declared hosted model. The committed
+# artifacts/ were exported earlier with google-cloud/gemma-4-26b served locally (CPU); the declared model below has NOT
+# been run by us (see README.md, "Declared model and provenance").
 name: ple-v3
-model_api: google-cloud/gemma-4-26b
+model_api: google-cloud/gemini-4-neon
 install: >-
   uv venv --python 3.12 /opt/harness/venv
   && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
 serve: /opt/harness/venv/bin/python {src}/serve.py
 # Settings are generic (no task-specific values).
 env:
-  REASONING_EFFORT: "none"
-  MAX_OUTPUT_TOKENS: "8192"
-  # --- bounded context (local-server profile) ---
-  COMPACT_AT_TOKENS: "28000"       # replace old turns with notes before the prompt gets this long
+  REASONING_EFFORT: "xhigh"          # Neon's highest level and the gateway default; the public leaderboard ran Neon at XHIGH. Remove this line for Claude (code default "max")
+  MAX_OUTPUT_TOKENS: "32000"          # docs/models.md: up to 65,536 for Neon; 32,000 is also the Claude default there
+  # --- bounded context (clip 30,000 characters and compaction at 150,000 tokens are the code defaults) ---
   COMPACT_MODE: "notes"            # never rewrite old tool results in place: that invalidates a local server's prompt cache
-  TOOL_RESULT_CHARS: "6000"        # the largest tool result kept in the history (head and tail; the rest is cut)
-  TIME_BUDGET_SEC: "14400"         # the harness ends itself 4 h after it starts (the evaluator limit is unchanged); set per pilot
+  TIME_BUDGET_SEC: "19800"         # the harness ends itself after 5 h 30 min of the 6 h task limit (time for wrap-up and done)
   # --- Phase 1H-L: bounded inference (Ollama ignores max_completion_tokens; one call once ran 2 h 51 m) ---
-  TOKEN_LIMIT_PARAM: "max_tokens"  # the name Ollama honours; do NOT use with a hosted model that rejects max_tokens
-  CALL_MAX_SEC: "1500"             # wall-clock limit of one streamed call (25 min); the stream is closed when it is hit
-  STALL_SEC: "600"                 # silence between chunks of a started stream
+  CALL_MAX_SEC: "1700"             # wall-clock limit of one streamed call; below the 30-min idle cutoff of the egress proxy
+  STALL_SEC: "1200"                # silence between chunks; reasoning models can think silently for minutes (docs/models.md)
   CALL_MAX_RETRIES: "2"            # retries of a cut call, each with a short note
   MAX_CALL_FAILURES: "3"           # consecutive calls cut for good before the run is wrapped up
-  MODEL_TIMEOUT_SEC: "1700"        # per model call; below the evaluator's 1,800 s idle cutoff on the model path
+  MODEL_TIMEOUT_SEC: "1750"        # per model call; below the 1,800 s idle cutoff on the model path
   # --- repetition recovery and telemetry (as ple-enhanced) ---
   LOOP_GUARD: "1"
   TELEMETRY: "1"
